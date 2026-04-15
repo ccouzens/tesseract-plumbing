@@ -10,8 +10,8 @@ readme = "README.md"
 keywords = ["leptonica", "tesseract", "ocr", "image"]
 license = "MIT"
 [dependencies]
-tesseract-sys = "~0.6"
-leptonica-plumbing = "1.0"
+tesseract-sys = { git = "https://github.com/DavidVentura/tesseract-sys" }
+leptonica-plumbing = { git = "https://github.com/DavidVentura/leptonica-plumbing" }
 thiserror = "1.0"
 
 [dev-dependencies]
