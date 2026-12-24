@@ -6,7 +6,8 @@ use self::tesseract_sys::TessBaseAPIInit5;
 use self::tesseract_sys::{
     TessBaseAPIAllWordConfidences, TessBaseAPICreate, TessBaseAPIDelete, TessBaseAPIGetAltoText,
     TessBaseAPIGetComponentImages, TessBaseAPIGetHOCRText, TessBaseAPIGetInputImage,
-    TessBaseAPIGetLSTMBoxText, TessBaseAPIGetSourceYResolution, TessBaseAPIGetTsvText,
+    TessBaseAPIGetLSTMBoxText, TessBaseAPIGetPageSegMode, TessBaseAPIGetSourceYResolution,
+    TessBaseAPIGetTsvText,
     TessBaseAPIGetUTF8Text, TessBaseAPIGetWordStrBoxText, TessBaseAPIInit2, TessBaseAPIInit3,
     TessBaseAPIMeanTextConf, TessBaseAPIRecognize, TessBaseAPISetImage, TessBaseAPISetImage2,
     TessBaseAPISetPageSegMode, TessBaseAPISetRectangle, TessBaseAPISetSourceResolution,
@@ -284,6 +285,13 @@ impl TessBaseApi {
     /// Set the current page segmentation mode
     pub fn set_page_seg_mode(&mut self, mode: TessPageSegMode) {
         unsafe { TessBaseAPISetPageSegMode(self.0, mode) };
+    }
+
+    /// Wrapper for [`GetPageSegMode`](https://tesseract-ocr.github.io/tessapi/5.x/a02438.html#a61c5592b57a1b776416e643e2719a751)
+    ///
+    /// Get the current page segmentation mode
+    pub fn get_page_seg_mode(&self) -> TessPageSegMode {
+        unsafe { TessBaseAPIGetPageSegMode(self.0) }
     }
 
     /// Wrapper for [`Recognize`](https://tesseract-ocr.github.io/tessapi/5.x/a02438.html#a0e4065c20b142d69a2324ee0c74ae0b0)
