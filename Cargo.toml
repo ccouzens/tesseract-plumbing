@@ -9,7 +9,7 @@ readme = "README.md"
 keywords = ["leptonica", "tesseract", "ocr", "image"]
 license = "MIT"
 [dependencies]
-tesseract-sys = "~0.6"
+tesseract-sys = "~0.6.5"
 leptonica-plumbing = "1.4"
 thiserror = "2.0"
 
