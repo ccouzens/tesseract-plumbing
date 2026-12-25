@@ -4,7 +4,6 @@ version = "0.12.1"
 authors = ["Chris Couzens <ccouzens@gmail.com>"]
 edition = "2018"
 description = "Safe wrapper of `tesseract-sys`"
-homepage = "https://github.com/ccouzens/tesseract-plumbing"
 repository = "https://github.com/ccouzens/tesseract-plumbing"
 readme = "README.md"
 keywords = ["leptonica", "tesseract", "ocr", "image"]
