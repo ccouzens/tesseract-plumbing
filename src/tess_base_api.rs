@@ -526,3 +526,26 @@ fn set_variable_error_test() -> Result<(), Box<dyn std::error::Error>> {
     assert!(tess.set_variable(&fail, &fail).is_err());
     Ok(())
 }
+
+#[test]
+fn ocr_and_component_images_test() -> Result<(), Box<dyn std::error::Error>> {
+    let mut tess = TessBaseApi::create();
+    tess.init_2(None, Some(c"eng"))?;
+    let pix = Pix::read(c"image.png")?;
+    tess.set_image_2(&pix);
+    tess.set_source_resolution(300);
+    assert!(tess.get_input_image().is_some());
+    assert_eq!(tess.get_source_y_resolution(), 300);
+    tess.recognize()?;
+    let text = tess.get_utf8_text()?;
+    let recognized = text.as_ref().to_str()?.trim();
+    assert!(
+        recognized.contains("tesseract") && recognized.contains("plumbing"),
+        "unexpected OCR output: {recognized:?}"
+    );
+    assert!(tess.mean_text_conf() > 0);
+    assert!(!tess.all_word_confidences()?.is_empty());
+    let boxes = tess.get_component_images_1(tesseract_sys::TessPageIteratorLevel_RIL_WORD, 1)?;
+    assert!(boxes.get_count() >= 1);
+    Ok(())
+}
