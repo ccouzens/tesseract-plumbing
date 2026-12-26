@@ -17,7 +17,6 @@ use self::tesseract_sys::{
 use self::thiserror::Error;
 use crate::Text;
 use leptonica_plumbing::Pix;
-use std::convert::TryInto;
 use std::ffi::CStr;
 use std::ops::{Deref, DerefMut};
 use std::os::raw::c_int;
@@ -70,6 +69,10 @@ pub enum TessBaseApiSetImageSafetyError {
     DimensionsExceedImageSize(),
     #[error("Image width exceeds bytes per line")]
     ImageWidthExceedsBytesPerLine(),
+    #[error("Image width, height, and bytes per line must be positive")]
+    InvalidDimensions(),
+    #[error("Unsupported bytes per pixel {0}, expected 0, 1, 3, or 4")]
+    UnsupportedPixelFormat(c_int),
 }
 
 #[derive(Debug, Error)]
@@ -143,11 +146,17 @@ impl TessBaseApi {
         language: Option<&CStr>,
         oem: TessOcrEngineMode,
     ) -> Result<(), TessBaseApiInitError> {
+        // Tesseract treats data_size == 0 as an overload that interprets `data` as a file path,
+        // and silently truncating a length > c_int::MAX would read out of bounds.
+        if data.is_empty() {
+            return Err(TessBaseApiInitError {});
+        }
+        let data_size: c_int = data.len().try_into().map_err(|_| TessBaseApiInitError {})?;
         let ret = unsafe {
             TessBaseAPIInit5(
                 self.0,
                 data.as_ptr().cast(),
-                data.len() as c_int,
+                data_size,
                 language.map(CStr::as_ptr).unwrap_or_else(ptr::null),
                 oem,
                 ptr::null_mut(),
@@ -225,24 +234,65 @@ impl TessBaseApi {
         bytes_per_pixel: c_int,
         bytes_per_line: c_int,
     ) -> Result<(), TessBaseApiSetImageSafetyError> {
-        let claimed_image_size: usize = (height * bytes_per_line)
-            .try_into()
-            .map_err(|_| TessBaseApiSetImageSafetyError::DimensionsExceedMemory())?;
-        if claimed_image_size > image_data.len() {
+        if width <= 0 || height <= 0 || bytes_per_line <= 0 {
+            return Err(TessBaseApiSetImageSafetyError::InvalidDimensions());
+        }
+        if !matches!(bytes_per_pixel, 0 | 1 | 3 | 4) {
+            return Err(TessBaseApiSetImageSafetyError::UnsupportedPixelFormat(
+                bytes_per_pixel,
+            ));
+        }
+        if bytes_per_pixel == 0 && bytes_per_line > c_int::MAX / 8 {
+            return Err(TessBaseApiSetImageSafetyError::DimensionsExceedMemory());
+        }
+
+        let wide_width = width as usize;
+        let wide_height = height as usize;
+        let wide_line = bytes_per_line as usize;
+
+        let buffer_size = wide_height
+            .checked_mul(wide_line)
+            .ok_or(TessBaseApiSetImageSafetyError::DimensionsExceedMemory())?;
+        if buffer_size > c_int::MAX as usize {
+            return Err(TessBaseApiSetImageSafetyError::DimensionsExceedMemory());
+        }
+        if buffer_size > image_data.len() {
             return Err(TessBaseApiSetImageSafetyError::DimensionsExceedImageSize());
         }
-        match bytes_per_pixel {
-            0 => {
-                if width > bytes_per_line * 8 {
-                    return Err(TessBaseApiSetImageSafetyError::ImageWidthExceedsBytesPerLine());
-                }
-            }
-            _ => {
-                if width * bytes_per_pixel > bytes_per_line {
-                    return Err(TessBaseApiSetImageSafetyError::ImageWidthExceedsBytesPerLine());
-                }
-            }
+
+        let row_bytes = match bytes_per_pixel {
+            0 => wide_width.div_ceil(8),
+            bpp => wide_width
+                .checked_mul(bpp as usize)
+                .ok_or(TessBaseApiSetImageSafetyError::ImageWidthExceedsBytesPerLine())?,
+        };
+        if row_bytes > wide_line {
+            return Err(TessBaseApiSetImageSafetyError::ImageWidthExceedsBytesPerLine());
         }
+
+        // Tesseract copies 0/1/3/4 bytes per pixel into a 1/8/32/32-bit Leptonica Pix.
+        // Leptonica computes words_per_line in 32-bit int and rejects rows >= 2^24 words;
+        // Tesseract 5.2+ does not check the resulting null Pix for 24/32-bit input.
+        let depth_bits: c_int = match bytes_per_pixel {
+            0 => 1,
+            1 => 8,
+            _ => 32,
+        };
+        let line_bits = width
+            .checked_mul(depth_bits)
+            .ok_or(TessBaseApiSetImageSafetyError::DimensionsExceedMemory())?;
+        let words_per_line = (line_bits as usize).div_ceil(32);
+        if words_per_line >= (1 << 24) {
+            return Err(TessBaseApiSetImageSafetyError::DimensionsExceedMemory());
+        }
+        let pix_size = words_per_line
+            .checked_mul(wide_height)
+            .and_then(|words| words.checked_mul(4))
+            .ok_or(TessBaseApiSetImageSafetyError::DimensionsExceedMemory())?;
+        if pix_size > c_int::MAX as usize {
+            return Err(TessBaseApiSetImageSafetyError::DimensionsExceedMemory());
+        }
+
         unsafe {
             TessBaseAPISetImage(
                 self.0,
@@ -515,6 +565,87 @@ fn set_image_1_safety_test() {
     assert_eq!(
         tess.set_image(&[0, 0, 0, 0], 17, 2, 0, 2),
         Err(TessBaseApiSetImageSafetyError::ImageWidthExceedsBytesPerLine())
+    );
+    for (width, height, bpp, bpl) in [(-3, -2, 1, -2), (0, 2, 1, 2), (2, 0, 1, 2), (2, 2, 1, 0)] {
+        assert_eq!(
+            tess.set_image(&[0, 0, 0, 0], width, height, bpp, bpl),
+            Err(TessBaseApiSetImageSafetyError::InvalidDimensions())
+        );
+    }
+    for bpp in [-1, 2, 5] {
+        assert_eq!(
+            tess.set_image(&[0, 0], 1, 1, bpp, 2),
+            Err(TessBaseApiSetImageSafetyError::UnsupportedPixelFormat(bpp))
+        );
+    }
+    assert_eq!(tess.set_image(&[0; 12], 2, 2, 3, 6), Ok(()));
+    assert_eq!(tess.set_image(&[0; 16], 4, 1, 4, 16), Ok(()));
+}
+
+#[test]
+fn set_image_overflow_and_words_per_line_bounds_test() {
+    let mut tess = TessBaseApi::create();
+    tess.init_2(None, None).unwrap();
+
+    // height * bytes_per_line wraps to 0 as c_int
+    assert_eq!(
+        tess.set_image(&[0u8; 1], 1, 65_536, 1, 65_536),
+        Err(TessBaseApiSetImageSafetyError::DimensionsExceedMemory())
+    );
+    // width * bytes_per_pixel wraps negative as c_int
+    assert_eq!(
+        tess.set_image(&[0u8; 4], 600_000_000, 1, 4, 4),
+        Err(TessBaseApiSetImageSafetyError::ImageWidthExceedsBytesPerLine())
+    );
+    // 512 * 4_194_304 exceeds c_int::MAX
+    assert_eq!(
+        tess.set_image(&[0u8; 8], 1, 512, 1, 4_194_304),
+        Err(TessBaseApiSetImageSafetyError::DimensionsExceedMemory())
+    );
+    // bitonal bytes_per_line * 8 overflows c_int
+    assert_eq!(
+        tess.set_image(&[0u8; 1], 1, 1, 0, 268_435_456),
+        Err(TessBaseApiSetImageSafetyError::DimensionsExceedMemory())
+    );
+    assert_eq!(
+        tess.set_image(&[0u8; 1], 1, 1, 0, 268_435_455),
+        Err(TessBaseApiSetImageSafetyError::DimensionsExceedImageSize())
+    );
+
+    // Leptonica rejects rows needing >= 2^24 words for any Pix depth
+    for (width, bpp, bpl) in [
+        (536_870_912, 0, 67_108_864),
+        (67_108_864, 1, 67_108_864),
+        (16_777_216, 3, 50_331_648),
+        (16_777_216, 4, 67_108_864),
+    ] {
+        let data = vec![0u8; bpl as usize];
+        assert_eq!(
+            tess.set_image(&data, width, 1, bpp, bpl),
+            Err(TessBaseApiSetImageSafetyError::DimensionsExceedMemory()),
+            "width {width}, bpp {bpp}"
+        );
+    }
+    // (1 << 24) - 1 words is accepted by Leptonica's row cap, so it fails on buffer size instead
+    assert_eq!(
+        tess.set_image(&[0u8; 1], 16_777_215, 1, 3, 50_331_645),
+        Err(TessBaseApiSetImageSafetyError::DimensionsExceedImageSize())
+    );
+
+    assert!(tess.get_input_image().is_none());
+}
+
+#[cfg(feature = "tesseract_5_2")]
+#[test]
+fn init_1_empty_data_error_test() {
+    let mut tess = TessBaseApi::create();
+    assert!(
+        tess.init_1(
+            &[],
+            Some(c"eng"),
+            tesseract_sys::TessOcrEngineMode_OEM_LSTM_ONLY
+        )
+        .is_err()
     );
 }
 
