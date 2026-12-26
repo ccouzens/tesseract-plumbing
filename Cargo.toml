@@ -1,6 +1,6 @@
 [package]
 name = "tesseract-plumbing"
-version = "0.13.0"
+version = "0.14.0"
 authors = ["Chris Couzens <ccouzens@gmail.com>"]
 edition = "2024"
 rust-version = "1.88"
@@ -12,8 +12,8 @@ categories = ["api-bindings", "multimedia::images"]
 exclude = [".github/", ".gitignore", "image.png"]
 license = "MIT"
 [dependencies]
-tesseract-sys = "~0.7"
-leptonica-plumbing = "1.5"
+tesseract-sys = "1.0"
+leptonica-plumbing = "2.0"
 thiserror = "2.0"
 
 [dev-dependencies]
