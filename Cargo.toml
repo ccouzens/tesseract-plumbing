@@ -2,11 +2,14 @@
 name = "tesseract-plumbing"
 version = "0.12.2"
 authors = ["Chris Couzens <ccouzens@gmail.com>"]
-edition = "2018"
+edition = "2024"
+rust-version = "1.88"
 description = "Safe wrapper of `tesseract-sys`"
 repository = "https://github.com/ccouzens/tesseract-plumbing"
 readme = "README.md"
 keywords = ["leptonica", "tesseract", "ocr", "image"]
+categories = ["api-bindings", "multimedia::images"]
+exclude = [".github/", ".gitignore", "image.png"]
 license = "MIT"
 [dependencies]
 tesseract-sys = "~0.6.6"
