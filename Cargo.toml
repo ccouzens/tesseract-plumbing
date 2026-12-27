@@ -11,6 +11,7 @@ keywords = ["leptonica", "tesseract", "ocr", "image"]
 categories = ["api-bindings", "multimedia::images"]
 exclude = [".github/", ".gitignore", "image.png"]
 license = "MIT"
+
 [dependencies]
 tesseract-sys = "1.0"
 leptonica-plumbing = "2.0"
