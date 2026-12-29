@@ -8,8 +8,8 @@ use self::tesseract_sys::{
     TessBaseAPIGetComponentImages, TessBaseAPIGetHOCRText, TessBaseAPIGetInputImage,
     TessBaseAPIGetLSTMBoxText, TessBaseAPIGetPageSegMode, TessBaseAPIGetSourceYResolution,
     TessBaseAPIGetTsvText, TessBaseAPIGetUTF8Text, TessBaseAPIGetWordStrBoxText, TessBaseAPIInit2,
-    TessBaseAPIInit3, TessBaseAPIMeanTextConf, TessBaseAPIRecognize, TessBaseAPISetImage,
-    TessBaseAPISetImage2, TessBaseAPISetPageSegMode, TessBaseAPISetRectangle,
+    TessBaseAPIInit3, TessBaseAPIMeanTextConf, TessBaseAPIOem, TessBaseAPIRecognize,
+    TessBaseAPISetImage, TessBaseAPISetImage2, TessBaseAPISetPageSegMode, TessBaseAPISetRectangle,
     TessBaseAPISetSourceResolution, TessBaseAPISetVariable, TessDeleteIntArray, TessOcrEngineMode,
     TessPageIteratorLevel, TessPageSegMode,
 };
@@ -343,6 +343,13 @@ impl TessBaseApi {
         unsafe { TessBaseAPIGetPageSegMode(self.0) }
     }
 
+    /// Wrapper for [`TessBaseAPIOem`](https://tesseract-ocr.github.io/tessapi/5.x/a00008.html)
+    ///
+    /// Get the current OCR engine mode used for recognition
+    pub fn get_oem(&self) -> TessOcrEngineMode {
+        unsafe { TessBaseAPIOem(self.0) }
+    }
+
     /// Wrapper for [`Recognize`](https://tesseract-ocr.github.io/tessapi/5.x/a02438.html#a0e4065c20b142d69a2324ee0c74ae0b0)
     ///
     /// Recognize the image. Returns `Ok(())` on success and `Err(())` otherwise.
@@ -655,6 +662,17 @@ fn set_variable_error_test() -> Result<(), Box<dyn std::error::Error>> {
     let mut tess = TessBaseApi::create();
     tess.init_2(None, None)?;
     assert!(tess.set_variable(&fail, &fail).is_err());
+    Ok(())
+}
+
+#[test]
+fn get_oem_test() -> Result<(), Box<dyn std::error::Error>> {
+    let mut tess = TessBaseApi::create();
+    tess.init_4(None, Some(c"eng"), tesseract_sys::TessOcrEngineMode_OEM_LSTM_ONLY)?;
+    assert_eq!(
+        tess.get_oem(),
+        tesseract_sys::TessOcrEngineMode_OEM_LSTM_ONLY
+    );
     Ok(())
 }
 
