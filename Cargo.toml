@@ -1,6 +1,6 @@
 [package]
 name = "tesseract-plumbing"
-version = "0.16.0"
+version = "0.16.1"
 authors = ["Chris Couzens <ccouzens@gmail.com>"]
 edition = "2024"
 rust-version = "1.88"
