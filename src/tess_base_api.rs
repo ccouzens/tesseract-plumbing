@@ -345,7 +345,7 @@ impl TessBaseApi {
 
     /// Wrapper for [`TessBaseAPIOem`](https://tesseract-ocr.github.io/tessapi/5.x/a00008.html)
     ///
-    /// Get the current OCR engine mode used for recognition
+    /// Get the last requested OCR engine mode (defaults to `OEM_DEFAULT` before initialization).
     pub fn get_oem(&self) -> TessOcrEngineMode {
         unsafe { TessBaseAPIOem(self.0) }
     }
@@ -668,6 +668,7 @@ fn set_variable_error_test() -> Result<(), Box<dyn std::error::Error>> {
 #[test]
 fn get_oem_test() -> Result<(), Box<dyn std::error::Error>> {
     let mut tess = TessBaseApi::create();
+    assert_eq!(tess.get_oem(), tesseract_sys::TessOcrEngineMode_OEM_DEFAULT);
     tess.init_4(
         None,
         Some(c"eng"),
