@@ -343,7 +343,7 @@ impl TessBaseApi {
         unsafe { TessBaseAPIGetPageSegMode(self.0) }
     }
 
-    /// Wrapper for [`TessBaseAPIOem`](https://tesseract-ocr.github.io/tessapi/5.x/a00008.html)
+    /// Wrapper for [`TessBaseAPIOem`](https://tesseract-ocr.github.io/tessapi/5.x/a00059.html#aff5817c4d7e56b1a6a191f073cae4858)
     ///
     /// Get the last requested OCR engine mode (defaults to `OEM_DEFAULT` before initialization).
     pub fn get_oem(&self) -> TessOcrEngineMode {
