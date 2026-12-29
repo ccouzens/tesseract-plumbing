@@ -668,7 +668,11 @@ fn set_variable_error_test() -> Result<(), Box<dyn std::error::Error>> {
 #[test]
 fn get_oem_test() -> Result<(), Box<dyn std::error::Error>> {
     let mut tess = TessBaseApi::create();
-    tess.init_4(None, Some(c"eng"), tesseract_sys::TessOcrEngineMode_OEM_LSTM_ONLY)?;
+    tess.init_4(
+        None,
+        Some(c"eng"),
+        tesseract_sys::TessOcrEngineMode_OEM_LSTM_ONLY,
+    )?;
     assert_eq!(
         tess.get_oem(),
         tesseract_sys::TessOcrEngineMode_OEM_LSTM_ONLY
