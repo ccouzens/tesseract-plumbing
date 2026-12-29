@@ -49,7 +49,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 - **Tesseract:** Requires version `5.2.0` or newer by default. Use `--no-default-features` if building against an older Tesseract (4.1.0+).
 - **System libraries:** Links against your system Tesseract and Leptonica via `tesseract-sys` (`pkg-config` on Unix or `vcpkg` on Windows; no build-time downloads). See the [`tesseract-sys` README](https://github.com/ccouzens/tesseract-sys#building) for platform-specific install instructions.
-- **Note on C++ exceptions:** `tesseract-plumbing` calls Tesseract's C API directly without a C++ exception-catching shim.
+- **Note on C++ exceptions:** `tesseract-plumbing` calls Tesseract's C API directly without a C++ exception-catching shim (tracked upstream in [tesseract-ocr/tesseract#4860](https://github.com/tesseract-ocr/tesseract/issues/4860)).
 
 ## Motivation
 
